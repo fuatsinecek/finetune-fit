@@ -5,10 +5,10 @@ Açık kaynaklı (**MIT**), sıfır dış bağımlılıklı (**saf Python 3.10+*
 ## Özellikler
 
 - **Gerçek Donanım Taraması:** Windows (`nvidia-smi` + `GlobalMemoryStatusEx` / WMI), macOS (`sysctl` + Apple Silicon birleşik bellek) ve Linux (`/proc/meminfo` + `nvidia-smi` / `rocm-smi`) üzerinde ekran kartı, VRAM, Sistem RAM ve boş disk alanını otomatik okur.
-- **Akıllı Kuantizasyon & Hız Hesaplayıcı:** Her model için bilgisayarınıza sığan en kaliteli kuantizasyonu (`BF16`, `Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`, `IQ4_XS`, `Q3_K_M`, `Q2_K`), çalışma modunu (`GPU`, `Birleşik`, `GPU+RAM`, `CPU`) ve tahmini `tok/s` hızını hesaplar.
+- **Akıllı Kuantizasyon, Model Türü & VRAM Barı:** Her model için bilgisayarınıza sığan en kaliteli kuantizasyonu (`BF16`, `Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`, `IQ4_XS`, `Q3_K_M`, `Q2_K`), çalışma modunu (`GPU`, `Birleşik`, `GPU+RAM`, `CPU`), tahmini `tok/s` hızını, renkli VRAM doluluk barını ve görev türünü (`Text-to-Text`, `Image-Text-to-Text`, `Text-to-Code`, `Reasoning`, `Audio-to-Text`, `Text-to-Speech`, `Translation`, `Embedding`, `Any-to-Any`) hesaplar ve filtreler.
 - **Hibrit Kullanım:**
-  - **Terminal TUI (`finetune-fit`):** `↑/↓`, `/` arama, `g` küresel/Türkçe filtre, `o` Ollama ile çek, `d` GGUF indir, `r` çalıştır, `w` görsel Web arayüzünü aç.
-  - **Yerel Görsel Masaüstü/Web Arayüzü (`finetune-fit --ui`):** Çift tıklanabilir `.bat` başlatıcı ile tarayıcıda modern tablo, canlı GGUF dosya seçici ve ilerleme takibi.
+  - **Terminal TUI (`finetune-fit`):** `↑/↓`, `/` arama, `g` küresel/Türkçe filtre, `t` model türü filtresi, `o` Ollama ile çek, `d` GGUF indir, `r` çalıştır, `w` görsel Web arayüzünü aç.
+  - **Yerel Görsel Masaüstü/Web Arayüzü (`finetune-fit --ui` / `--desktop`):** Çift tıklanabilir `.exe` masaüstü penceresinde modern tablo, model türü rozetleri, canlı VRAM doluluk çubuğu, GGUF dosya seçici ve ilerleme takibi.
 - **Çift İndirme Motoru:**
   - **Ollama:** Popüler modelleri yerel etikete (`qwen2.5:7b`, `llama3.1:8b`, `gemma3:12b`) veya doğrudan `hf.co/<org>/<repo>:<quant>` üzerinden çeker ve yeni terminalde `ollama run` başlatır.
   - **Doğrudan Hugging Face `.gguf`:** Hedef veya karşılık gelen `*-GGUF` deposundaki `.gguf` dosyalarını listeler, önerilen kuantizasyonu seçer ve HTTP `Range` kaldığı yerden devam etme desteğiyle `.part` → atomik indirme yapar.
@@ -16,7 +16,7 @@ Açık kaynaklı (**MIT**), sıfır dış bağımlılıklı (**saf Python 3.10+*
 ## Kurulum ve Hızlı Başlangıç
 
 ### 1. Tek Tık Masaüstü Uygulaması (`finetune-fit.exe` — Kurulumsuz)
-- [GitHub Releases (`v0.1.0`)](https://github.com/fuatsinecek/finetune-fit/releases) veya [**finetune.tr/#donanim**](https://finetune.tr/#donanim) üzerinden **`finetune-fit.exe`** dosyasını indirin ve çift tıklayın.
+- [GitHub Releases (`v0.2.0`)](https://github.com/fuatsinecek/finetune-fit/releases) veya [**finetune.tr/#donanim**](https://finetune.tr/#donanim) üzerinden **`finetune-fit.exe`** dosyasını indirin ve çift tıklayın.
 - **Python veya CMD gerektirmez**; kendi penceresinde doğrudan açılır ve kapatıldığında arka plan işlemini temiz şekilde sonlandırır.
 
 ### 2. Geliştiriciler İçin Kaynak Koddan Çalıştırma

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "finetune-fit"
-version = "0.1.0"
+version = "0.2.0"
 description = "Açık kaynaklı yerel GPU/RAM tarayıcısı ve Ollama / Hugging Face GGUF indirici (veri kaynağı: finetune.tr)"
 readme = "README.md"
 license = { text = "MIT" }
