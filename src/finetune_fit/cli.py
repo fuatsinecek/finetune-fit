@@ -8,7 +8,7 @@ from finetune_fit import __version__
 from finetune_fit.catalog import DEFAULT_SITE_URL, fetch_catalog_from_site
 from finetune_fit.desktop import run_desktop_app
 from finetune_fit.hardware import detect_hardware
-from finetune_fit.scorer import score_and_filter_catalog
+from finetune_fit.scorer import get_short_type_label, score_and_filter_catalog
 from finetune_fit.tui import run_tui
 from finetune_fit.web_ui import run_web_ui
 
@@ -116,11 +116,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"GPU: {hw.gpu_name} | VRAM: {hw.vram_gb} GB | RAM: {hw.ram_gb} GB | Disk Boş: {hw.disk_free_gb} GB")
         print(f"Ollama: {'Kurulu (' + str(len(hw.ollama_models)) + ' model)' if hw.ollama_available else 'Kurulu değil'}")
         print(f"Çalıştırılabilir Model: {len(scored)} / {len(catalog)}\n")
-        print(f"{'#':>2}  {'Model':<32} {'Boyut':>6} {'Uyum':<9} {'Kuant':<7} {'Mod':<8} {'VRAM':>11} {'Hız':>9} {'Skor':>4}")
-        print("-" * 98)
+        print(f"{'#':>2}  {'Model':<30} {'Tür':<11} {'Boyut':>6} {'Uyum':<9} {'Kuant':<7} {'Mod':<8} {'VRAM':>11} {'Hız':>9} {'Skor':>4}")
+        print("-" * 108)
         for idx, row in enumerate(scored[:20], start=1):
             print(
-                f"{idx:>2}  {row.model.name[:31]:<32} {row.model.params_b:>5.1f}B "
+                f"{idx:>2}  {row.model.name[:29]:<30} {get_short_type_label(row.model_type)[:10]:<11} {row.model.params_b:>5.1f}B "
                 f"{row.fit_label:<9} {row.quant:<7} {row.run_mode:<8} "
                 f"{row.required_gb:>4.1f}/{row.total_vram_gb:<4.1f}G {row.estimated_tps:>6.1f}t/s {row.fit_score:>4}"
             )

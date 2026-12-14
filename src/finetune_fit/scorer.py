@@ -33,10 +33,53 @@ FIT_LABELS: dict[str, str] = {
     "too_tight": "Sığmıyor",
 }
 
+MODEL_TYPES: tuple[tuple[str, str, str], ...] = (
+    ("text-to-text", "Text-to-Text", "Text-to-Text"),
+    ("image-text-to-text", "Image-Text-to-Text", "Image-Text"),
+    ("text-to-code", "Text-to-Code", "Text-to-Code"),
+    ("reasoning", "Reasoning", "Reasoning"),
+    ("audio-to-text", "Audio-to-Text", "Audio-Text"),
+    ("text-to-speech", "Text-to-Speech", "TTS"),
+    ("translation", "Translation", "Translation"),
+    ("embedding", "Embedding", "Embedding"),
+    ("any-to-any", "Any-to-Any", "Any-to-Any"),
+)
+
+_SHORT_TYPE_LABELS = {k: short for k, _, short in MODEL_TYPES}
+
+
+def classify_model_type(model: CatalogModel) -> tuple[str, str]:
+    tag = (model.pipeline_tag or "").strip().lower()
+    text = f"{model.id} {model.name}".lower()
+
+    if tag == "any-to-any":
+        return "any-to-any", "Any-to-Any"
+    if tag == "image-text-to-text" or "-vl-" in text or "vision" in text or "gemma-3" in text or "gemma 3" in text or "llama-4-scout" in text:
+        return "image-text-to-text", "Image-Text-to-Text"
+    if tag == "automatic-speech-recognition" or "whisper" in text:
+        return "audio-to-text", "Audio-to-Text"
+    if tag == "text-to-speech":
+        return "text-to-speech", "Text-to-Speech"
+    if tag == "translation":
+        return "translation", "Translation"
+    if tag in ("feature-extraction", "sentence-similarity") or "embed" in text or "bge-" in text:
+        return "embedding", "Embedding"
+    if any(k in text for k in ("coder", "codestral", "devstral", "starcoder", "code-")):
+        return "text-to-code", "Text-to-Code"
+    if any(k in text for k in ("-r1", " r1 ", "qwq", "reasoning")):
+        return "reasoning", "Reasoning"
+    return "text-to-text", "Text-to-Text"
+
+
+def get_short_type_label(type_key: str) -> str:
+    return _SHORT_TYPE_LABELS.get(type_key, "Text-to-Text")
+
 
 @dataclass(frozen=True)
 class ScoredModel:
     model: CatalogModel
+    model_type: str
+    model_type_label: str
     quant: str
     fit_level: str
     fit_label: str
@@ -52,6 +95,8 @@ class ScoredModel:
     def to_dict(self) -> dict[str, Any]:
         return {
             **self.model.to_dict(),
+            "model_type": self.model_type,
+            "model_type_label": self.model_type_label,
             "quant": self.quant,
             "fit_level": self.fit_level,
             "fit_label": self.fit_label,
@@ -77,7 +122,7 @@ def evaluate_model_fit(
     context_k: int = 8,
     forced_quant: str = "auto",
 ) -> ScoredModel:
-    safe_params = max(0.5, float(model.params_b))
+    safe_params = max(0.1, float(model.params_b))
     total_vram = _round1(max(0.0, float(hw.vram_gb)))
     unified_budget = total_vram * (0.78 if hw.unified else 0.94)
     kv_cache_gb = _round1(max(0.2, 0.00016 * safe_params * context_k * 1024 * 0.25))
@@ -148,9 +193,12 @@ def evaluate_model_fit(
     fit_score = min(99, max(1, round(quant_penalty + speed_pts + fit_pts + pop_bonus)))
 
     vram_pct = min(200, round((required_gb / max(1.0, total_vram)) * 100)) if total_vram > 0 else 200
+    m_type, m_type_label = classify_model_type(model)
 
     return ScoredModel(
         model=model,
+        model_type=m_type,
+        model_type_label=m_type_label,
         quant=chosen.id,
         fit_level=fit_level,
         fit_label=FIT_LABELS[fit_level],
@@ -171,6 +219,7 @@ def score_and_filter_catalog(
     *,
     query: str = "",
     scope: str = "all",
+    model_type: str = "all",
     only_fits: bool = False,
     context_k: int = 8,
     forced_quant: str = "auto",
@@ -183,6 +232,10 @@ def score_and_filter_catalog(
             continue
         if scope == "global" and m.is_turkish_native:
             continue
+        if model_type and model_type != "all":
+            m_type, _ = classify_model_type(m)
+            if m_type != model_type:
+                continue
         if q_norm and q_norm not in m.id.lower() and q_norm not in m.name.lower() and q_norm not in m.author.lower():
             continue
         scored = evaluate_model_fit(m, hw, context_k=context_k, forced_quant=forced_quant)

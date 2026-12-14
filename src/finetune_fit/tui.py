@@ -14,7 +14,12 @@ from finetune_fit.downloader import (
     resolve_ollama_tag,
 )
 from finetune_fit.hardware import HardwareProfile, detect_hardware, get_default_models_dir
-from finetune_fit.scorer import ScoredModel, score_and_filter_catalog
+from finetune_fit.scorer import (
+    MODEL_TYPES,
+    ScoredModel,
+    get_short_type_label,
+    score_and_filter_catalog,
+)
 from finetune_fit.web_ui import create_server
 
 
@@ -87,6 +92,7 @@ def run_tui(
     query = ""
     searching = False
     scope = "all"
+    model_type = "all"
     only_fits = True
     context_k = 8
     selected = 0
@@ -96,6 +102,8 @@ def run_tui(
     ctx_options = [4, 8, 16, 32]
     scope_options = ["all", "global", "turkish"]
     scope_labels = {"all": "Tümü", "global": "Global", "turkish": "Türkçe"}
+    type_options = ["all"] + [k for k, _, _ in MODEL_TYPES]
+    type_labels = {"all": "Tümü", **{k: label for k, label, _ in MODEL_TYPES}}
 
     while True:
         rows: list[ScoredModel] = score_and_filter_catalog(
@@ -103,6 +111,7 @@ def run_tui(
             hw,
             query=query,
             scope=scope,
+            model_type=model_type,
             only_fits=only_fits,
             context_k=context_k,
         )
@@ -128,11 +137,11 @@ def run_tui(
         )
         fit_txt = "Açık" if only_fits else "Kapalı"
         print(
-            f"Filtre: [{scope_labels[scope]}] · Sığanlar: [{fit_txt}] · Bağlam: [{context_k}K] · "
+            f"Filtre: [{scope_labels[scope]}] · Tür: [{type_labels.get(model_type, model_type)}] · Sığanlar: [{fit_txt}] · Bağlam: [{context_k}K] · "
             f"Ara: \x1b[33m{query or '-'}\x1b[0m{'_' if searching else ''}   ({len(rows)} model)"
         )
-        print("-" * min(cols, 118))
-        header = f"{'#':>3}  {'Model':<34} {'Boyut':>6} {'Uyum':<9} {'Kuant':<7} {'Mod':<8} {'VRAM':>11} {'Hız':>9} {'Skor':>5}"
+        print("-" * min(cols, 130))
+        header = f"{'#':>3}  {'Model':<32} {'Tür':<11} {'Boyut':>6} {'Uyum':<9} {'Kuant':<7} {'Mod':<8} {'VRAM':>11} {'Hız':>9} {'Skor':>5}"
         print(f"\x1b[1m{header[:cols]}\x1b[0m")
 
         for i in range(offset, min(len(rows), offset + visible_count)):
@@ -140,11 +149,12 @@ def run_tui(
             m: CatalogModel = item.model
             marker = ">" if i == selected else " "
             color = "\x1b[32m" if item.fit_level == "perfect" else ("\x1b[36m" if item.fit_level == "good" else ("\x1b[33m" if item.fit_level == "marginal" else "\x1b[31m"))
-            name_str = m.name[:33]
+            name_str = m.name[:31]
+            type_str = get_short_type_label(item.model_type)[:10]
             vram_str = f"{item.required_gb}/{item.total_vram_gb}G"
             tps_str = f"{item.estimated_tps}t/s"
             line = (
-                f"{marker}{i+1:>2}  {name_str:<34} {m.params_b:>5.1f}B "
+                f"{marker}{i+1:>2}  {name_str:<32} {type_str:<11} {m.params_b:>5.1f}B "
                 f"{color}{item.fit_label:<9}\x1b[0m {item.quant:<7} {item.run_mode:<8} "
                 f"{vram_str:>11} {tps_str:>9} {item.fit_score:>4}"
             )
@@ -163,7 +173,7 @@ def run_tui(
             print(f"\x1b[36mİşlem [{top_j['kind'].upper()}]: {top_j['target_label']} · {top_j['percent']}% · {top_j['message']}\x1b[0m")
         else:
             print(f"\x1b[90mDurum:\x1b[0m {status_msg[:cols - 8]}")
-        print("[↑/↓] Seç  [/] Ara  [g] Global/TR  [f] Sadece Sığanlar  [c] Bağlam  [o] Ollama Çek  [d] GGUF İndir  [r] Çalıştır  [w] Web Arayüz  [q] Çık")
+        print("[↑/↓] Seç  [/] Ara  [g] Global/TR  [t] Tür  [f] Sadece Sığanlar  [c] Bağlam  [o] Ollama Çek  [d] GGUF İndir  [r] Çalıştır  [w] Web Arayüz  [q] Çık")
         sys.stdout.flush()
 
         key = _read_key()
@@ -186,6 +196,9 @@ def run_tui(
             searching = True
         elif key in ("g", "G"):
             scope = scope_options[(scope_options.index(scope) + 1) % len(scope_options)]
+            selected = 0
+        elif key in ("t", "T"):
+            model_type = type_options[(type_options.index(model_type) + 1) % len(type_options)]
             selected = 0
         elif key in ("f", "F"):
             only_fits = not only_fits

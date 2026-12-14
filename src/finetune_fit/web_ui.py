@@ -71,6 +71,14 @@ _INDEX_HTML = """<!doctype html>
     .fit-good { background: var(--blue-bg); color: var(--blue); border-color: #bfdbfe; }
     .fit-marginal { background: var(--amber-bg); color: var(--amber); border-color: #fde68a; }
     .fit-too_tight { background: var(--red-bg); color: var(--red); border-color: #fecaca; }
+    .mtype { display: inline-block; font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 5px; border: 1px solid; margin-left: 4px; }
+    .mt-text-to-text { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
+    .mt-image-text-to-text { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
+    .mt-text-to-code { background: #ecfeff; color: #0e7490; border-color: #a5f3fc; }
+    .mt-reasoning { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+    .mt-audio-to-text, .mt-text-to-speech { background: #fdf2f8; color: #be185d; border-color: #fbcfe8; }
+    .mt-translation { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .mt-embedding, .mt-any-to-any { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
     .jobs-box { margin-bottom: 16px; display: none; }
     .job-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: 12px; }
     .bar-wrap { width: 160px; height: 7px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
@@ -122,6 +130,18 @@ _INDEX_HTML = """<!doctype html>
         <button class="btn btn-sm" id="fitsBtn" onclick="toggleFits()">Sadece Sığanlar: Açık</button>
       </div>
       <div class="controls">
+        <select id="typeSelect" onchange="loadModels()">
+          <option value="all">Tüm Türler</option>
+          <option value="text-to-text">Text-to-Text</option>
+          <option value="image-text-to-text">Image-Text-to-Text</option>
+          <option value="text-to-code">Text-to-Code</option>
+          <option value="reasoning">Reasoning</option>
+          <option value="audio-to-text">Audio-to-Text</option>
+          <option value="text-to-speech">Text-to-Speech</option>
+          <option value="translation">Translation</option>
+          <option value="embedding">Embedding</option>
+          <option value="any-to-any">Any-to-Any</option>
+        </select>
         <select id="ctxSelect" onchange="loadModels()">
           <option value="4">4K Bağlam</option>
           <option value="8" selected>8K Bağlam</option>
@@ -141,7 +161,7 @@ _INDEX_HTML = """<!doctype html>
       <table>
         <thead>
           <tr>
-            <th>#</th><th>Model &amp; Repo</th><th>Uyum</th><th>Kuant.</th><th>Mod</th><th>VRAM</th><th>Hız</th><th>Skor</th><th style="text-align:right;">İndir &amp; Çalıştır</th>
+            <th>#</th><th>Model &amp; Repo</th><th>Uyum</th><th>Kuant.</th><th>Mod</th><th>Gereken VRAM</th><th>Hız</th><th>Skor</th><th style="text-align:right;">İndir &amp; Çalıştır</th>
           </tr>
         </thead>
         <tbody id="tbody">
@@ -204,9 +224,10 @@ async function loadStatus() {
 
 async function loadModels(forceRefresh = false) {
   const q = document.getElementById('qInput').value;
+  const modelType = document.getElementById('typeSelect').value;
   const ctx = document.getElementById('ctxSelect').value;
   const sort = document.getElementById('sortSelect').value;
-  const params = new URLSearchParams({ q, scope, onlyFits: String(onlyFits), contextK: ctx, sort });
+  const params = new URLSearchParams({ q, scope, modelType, onlyFits: String(onlyFits), contextK: ctx, sort });
   if (forceRefresh) params.set('refresh', 'true');
   const res = await fetch('/api/models?' + params.toString());
   const data = await res.json();
@@ -218,16 +239,21 @@ async function loadModels(forceRefresh = false) {
   tbody.innerHTML = data.items.slice(0, 120).map((item, idx) => {
     const scoreBadge = item.benchlm_score ? ' · BenchLM ' + item.benchlm_score : (item.trbench_score ? ' · TR-Bench %' + item.trbench_score : '');
     const runBtn = item.ollama_installed ? `<button class="btn btn-sm btn-primary" onclick="runOllama('${item.ollama_tag}')">Çalıştır</button>` : '';
+    const typeClass = 'mt-' + (item.model_type || 'text-to-text');
+    const typeBadge = `<span class="mtype ${typeClass}">${esc(item.model_type_label || 'Text-to-Text')}</span>`;
     return `<tr>
       <td class="mono" style="color:var(--muted);">${String(idx + 1).padStart(2, '0')}</td>
       <td>
-        <div style="font-weight:600;">${esc(item.name)} <span class="badge">${item.params_b}B</span>${item.is_turkish_native ? ' <span class="badge" style="color:var(--blue);border-color:#bfdbfe;background:var(--blue-bg);">TR</span>' : ''}</div>
+        <div style="font-weight:600;">${esc(item.name)} <span class="badge">${item.params_b}B</span>${typeBadge}${item.is_turkish_native ? ' <span class="badge" style="color:var(--blue);border-color:#bfdbfe;background:var(--blue-bg);">TR</span>' : ''}</div>
         <div class="mono" style="font-size:11px;color:var(--muted);">${esc(item.id)}${scoreBadge}</div>
       </td>
       <td><span class="fit fit-${item.fit_level}">${esc(item.fit_label)}</span></td>
       <td class="mono" style="font-weight:600;">${esc(item.quant)}</td>
       <td class="mono">${esc(item.run_mode)}</td>
-      <td class="mono">${item.required_gb} / ${item.total_vram_gb} GB</td>
+      <td class="mono">
+        <div>${item.required_gb} / ${item.total_vram_gb} GB</div>
+        <div style="margin-top:4px;width:82px;height:4px;background:#e2e8f0;border-radius:99px;overflow:hidden;"><div style="height:100%;width:${Math.min(100, item.vram_pct || 0)}%;background:${item.fit_level === 'too_tight' ? '#ef4444' : (item.fit_level === 'marginal' ? '#f59e0b' : '#0051c3')};border-radius:99px;"></div></div>
+      </td>
       <td class="mono">~${item.estimated_tps} tok/s</td>
       <td class="mono" style="font-weight:700;color:var(--blue);">${item.fit_score}/100</td>
       <td style="text-align:right;white-space:nowrap;">
@@ -423,6 +449,7 @@ def create_server(
 
                 q = qs.get("q", [""])[0]
                 scope = qs.get("scope", ["all"])[0]
+                model_type = qs.get("modelType", ["all"])[0]
                 only_fits = qs.get("onlyFits", ["true"])[0].lower() == "true"
                 context_k = int(qs.get("contextK", ["8"])[0] or 8)
                 quant = qs.get("quant", ["auto"])[0]
@@ -433,6 +460,7 @@ def create_server(
                     state.hardware,
                     query=q,
                     scope=scope,
+                    model_type=model_type,
                     only_fits=only_fits,
                     context_k=context_k,
                     forced_quant=quant,
