@@ -15,14 +15,21 @@ Açık kaynaklı (**MIT**), sıfır dış bağımlılıklı (**saf Python 3.10+*
 
 ## Kurulum ve Hızlı Başlangıç
 
+### 1. Tek Tık Masaüstü Uygulaması (`finetune-fit.exe` — Kurulumsuz)
+- [GitHub Releases (`v0.1.0`)](https://github.com/fuatsinecek/finetune-fit/releases) veya [**finetune.tr/#donanim**](https://finetune.tr/#donanim) üzerinden **`finetune-fit.exe`** dosyasını indirin ve çift tıklayın.
+- **Python veya CMD gerektirmez**; kendi penceresinde doğrudan açılır ve kapatıldığında arka plan işlemini temiz şekilde sonlandırır.
+
+### 2. Geliştiriciler İçin Kaynak Koddan Çalıştırma
+
 ```bash
 # Doğrudan kaynak klasöründen çalıştırma (kurulum gerektirmez)
 cd finetune-fit
 set PYTHONPATH=src   # Windows CMD (PowerShell: $env:PYTHONPATH="src")
-python -m finetune_fit          # İnteraktif Terminal TUI
-python -m finetune_fit --ui     # Yerel Görsel Web Arayüzü (http://127.0.0.1:8765)
-python -m finetune_fit --scan   # Donanım özeti + en uyumlu 20 model
-python -m finetune_fit --json   # JSON çıktı
+python -m finetune_fit --desktop # CMD penceresiz yerel masaüstü penceresi
+python -m finetune_fit           # İnteraktif Terminal TUI
+python -m finetune_fit --ui      # Tarayıcı Web Arayüzü (http://127.0.0.1:8765)
+python -m finetune_fit --scan    # Donanım özeti + en uyumlu 20 model
+python -m finetune_fit --json    # JSON çıktı
 
 # Doğrudan GitHub üzerinden pip kurulumu
 pip install git+https://github.com/fuatsinecek/finetune-fit.git
@@ -30,10 +37,8 @@ pip install git+https://github.com/fuatsinecek/finetune-fit.git
 # Veya kaynak klasöründen geliştirme kurulumu
 pip install -e .
 finetune-fit
-finetune-fit --ui
+finetune-fit --desktop
 ```
-
-Windows'ta doğrudan **`finetune-fit.bat`** (TUI) veya **`finetune-fit-ui.bat`** (Görsel Arayüz) dosyalarına çift tıklayabilirsiniz.
 
 ## Testler
 
