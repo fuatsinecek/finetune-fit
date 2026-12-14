@@ -16,7 +16,7 @@ from finetune_fit.downloader import (
     select_best_gguf_file,
 )
 from finetune_fit.hardware import HardwareProfile, parse_nvidia_smi_csv
-from finetune_fit.scorer import evaluate_model_fit, score_and_filter_catalog
+from finetune_fit.scorer import classify_model_type, evaluate_model_fit, score_and_filter_catalog
 from finetune_fit.web_ui import create_server
 
 
@@ -38,7 +38,13 @@ def _hw(vram_gb: float = 12.0, ram_gb: float = 32.0, unified: bool = False, bw: 
     )
 
 
-def _model(model_id: str, name: str, params_b: float, is_tr: bool = False) -> CatalogModel:
+def _model(
+    model_id: str,
+    name: str,
+    params_b: float,
+    is_tr: bool = False,
+    pipeline_tag: str = "text-generation",
+) -> CatalogModel:
     return CatalogModel(
         id=model_id,
         name=name,
@@ -47,7 +53,7 @@ def _model(model_id: str, name: str, params_b: float, is_tr: bool = False) -> Ca
         downloads=1_000_000,
         likes=500,
         license="Apache-2.0",
-        pipeline_tag="text-generation",
+        pipeline_tag=pipeline_tag,
         is_turkish_native=is_tr,
     )
 
@@ -91,6 +97,28 @@ class TestHardwareAndScorer(unittest.TestCase):
         self.assertEqual(len(score_and_filter_catalog(models, hw, scope="all")), 2)
         self.assertEqual(len(score_and_filter_catalog(models, hw, scope="global")), 1)
         self.assertEqual(len(score_and_filter_catalog(models, hw, scope="turkish")), 1)
+
+    def test_model_type_classification_and_filtering(self) -> None:
+        hw = _hw(vram_gb=24.0, ram_gb=64.0, bw=1008.0)
+        models = [
+            _model("meta-llama/Llama-3.1-8B-Instruct", "Llama 3.1 8B", 8.0),
+            _model("Qwen/Qwen2.5-VL-7B-Instruct", "Qwen 2.5 VL 7B", 8.3, pipeline_tag="image-text-to-text"),
+            _model("Qwen/Qwen2.5-Coder-7B-Instruct", "Qwen 2.5 Coder 7B", 7.6),
+            _model("deepseek-ai/DeepSeek-R1-Distill-Qwen-7B", "DeepSeek R1 7B", 7.6),
+            _model("openai/whisper-large-v3", "Whisper Large v3", 1.5, pipeline_tag="automatic-speech-recognition"),
+            _model("BAAI/bge-m3", "BGE M3", 0.6, pipeline_tag="feature-extraction"),
+        ]
+        self.assertEqual(classify_model_type(models[0]), ("text-to-text", "Text-to-Text"))
+        self.assertEqual(classify_model_type(models[1]), ("image-text-to-text", "Image-Text-to-Text"))
+        self.assertEqual(classify_model_type(models[2]), ("text-to-code", "Text-to-Code"))
+        self.assertEqual(classify_model_type(models[3]), ("reasoning", "Reasoning"))
+        self.assertEqual(classify_model_type(models[4]), ("audio-to-text", "Audio-to-Text"))
+        self.assertEqual(classify_model_type(models[5]), ("embedding", "Embedding"))
+
+        vision_only = score_and_filter_catalog(models, hw, model_type="image-text-to-text")
+        self.assertEqual(len(vision_only), 1)
+        self.assertEqual(vision_only[0].model_type_label, "Image-Text-to-Text")
+        self.assertGreater(vision_only[0].vram_pct, 0)
 
 
 class TestDownloaderHelpers(unittest.TestCase):
@@ -169,11 +197,14 @@ class TestCatalogAndLocalWebServer(unittest.TestCase):
                     try:
                         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status") as r1:
                             s_json = json.loads(r1.read().decode("utf-8"))
+                            self.assertEqual(s_json["version"], "0.2.0")
                             self.assertEqual(s_json["hardware"]["vram_gb"], 12.0)
-                        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/models?onlyFits=true") as r2:
+                        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/models?onlyFits=true&modelType=text-to-text") as r2:
                             m_json = json.loads(r2.read().decode("utf-8"))
                             self.assertEqual(m_json["total"], 1)
                             self.assertEqual(m_json["items"][0]["ollama_tag"], "qwen2.5:7b")
+                            self.assertEqual(m_json["items"][0]["model_type_label"], "Text-to-Text")
+                            self.assertGreater(m_json["items"][0]["vram_pct"], 0)
                     finally:
                         server.shutdown()
                         server.server_close()
